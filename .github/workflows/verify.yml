@@ -1,0 +1,56 @@
+name: Verify
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 28
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Rust tests and lint
+        run: |
+          rustup update stable
+          rustup component add rustfmt clippy --toolchain stable
+          cargo +stable fmt --all --check
+          cargo +stable clippy --workspace --all-targets --locked -- -D warnings
+          cargo +stable test --workspace --locked
+      - name: Browser dependencies
+        working-directory: web
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Build and start Compose
+        run: |
+          node scripts/init-env.mjs
+          docker compose config --quiet
+          docker compose up --build -d
+          curl --fail --silent --show-error --retry 35 --retry-delay 1 --retry-all-errors http://127.0.0.1:8080/health
+      - name: Smoke and browser tests
+        run: |
+          set -a
+          . ./.env
+          set +a
+          export RELAY_WEB_URL=http://127.0.0.1:8080
+          node scripts/api-smoke.mjs
+          npm --prefix web test
+      - name: Container status
+        if: failure()
+        run: docker compose ps
+      - name: Stop containers
+        if: always()
+        run: |
+          if test -f .env; then
+            docker compose down
+          fi

@@ -1,0 +1,17 @@
+{
+  "name": "Parallel processing",
+  "graph": {
+    "nodes": [
+      { "id": "root", "label": "Manual trigger", "kind": "manual", "x": 0, "y": 130 },
+      { "id": "filter", "label": "Keep rows with IDs", "kind": "filter", "x": 245, "y": 30, "config": {
+        "predicate": { "op": "exists", "path": "/id" }
+      }},
+      { "id": "delay", "label": "Short delay", "kind": "delay", "x": 245, "y": 230, "config": { "ms": 250 } },
+      { "id": "join", "label": "Collect outputs", "kind": "collect", "x": 500, "y": 130 }
+    ],
+    "edges": [
+      { "from": "root", "port": "out", "to": "filter" }, { "from": "root", "port": "out", "to": "delay" },
+      { "from": "filter", "port": "out", "to": "join" }, { "from": "delay", "port": "out", "to": "join" }
+    ]
+  }
+}

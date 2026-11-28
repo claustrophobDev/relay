@@ -1,0 +1,43 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: relay
+      POSTGRES_USER: relay
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run node scripts/init-env.mjs}
+    volumes:
+      - relay-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U relay -d relay"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+  api:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.api
+    environment:
+      DATABASE_URL: postgres://relay:${POSTGRES_PASSWORD:?Run node scripts/init-env.mjs}@db:5432/relay
+      RELAY_BIND: 0.0.0.0:8080
+      RELAY_MASTER_KEY: ${RELAY_MASTER_KEY:?Run node scripts/init-env.mjs}
+      RELAY_OWNER_TOKEN: ${RELAY_OWNER_TOKEN:?Run node scripts/init-env.mjs}
+      RELAY_WORKERS: ${RELAY_WORKERS:-4}
+      RELAY_BRANCHES: ${RELAY_BRANCHES:-4}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    init: true
+  web:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.web
+    ports:
+      - "${RELAY_HOST:-127.0.0.1}:${RELAY_PORT:-8080}:8080"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  relay-db:

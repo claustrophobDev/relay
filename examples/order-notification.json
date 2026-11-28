@@ -1,0 +1,27 @@
+{
+  "name": "Order notifications",
+  "graph": {
+    "nodes": [
+      { "id": "webhook", "label": "Order received", "kind": "webhook", "x": 30, "y": 100 },
+      { "id": "check", "label": "Validate order ID", "kind": "if", "x": 280, "y": 100, "config": {
+        "predicate": { "op": "non_empty_string", "path": "/order/id" }
+      }},
+      { "id": "format", "label": "Format message", "kind": "transform", "x": 530, "y": 100, "config": {
+        "template": { "text": "New order {{ /order/id }}" }
+      }},
+      { "id": "send", "label": "Notify Telegram", "kind": "telegram", "x": 780, "y": 100, "config": {
+        "integration_id": "replace-with-integration-id",
+        "message": { "$path": "/text" }
+      }},
+      { "id": "reject", "label": "Ignore invalid order", "kind": "transform", "x": 530, "y": 280, "config": {
+        "template": { "accepted": false }
+      }}
+    ],
+    "edges": [
+      { "from": "webhook", "port": "out", "to": "check" },
+      { "from": "check", "port": "true", "to": "format" },
+      { "from": "format", "port": "out", "to": "send" },
+      { "from": "check", "port": "false", "to": "reject" }
+    ]
+  }
+}
